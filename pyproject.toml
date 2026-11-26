@@ -1,0 +1,13 @@
+[project]
+name = "zetheta-dex-orderbook"
+version = "0.1.0"
+description = "CONFIDENTIAL - Decentralized order book + AMM simulation (Zetheta Algorithms Private Limited)"
+requires-python = ">=3.10"
+dependencies = ["numpy", "matplotlib"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

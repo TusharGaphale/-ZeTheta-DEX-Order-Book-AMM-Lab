@@ -1,0 +1,19 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+dist/
+output/
+contracts/artifacts/
+contracts/cache/
+coverage/
+.DS_Store
+
+# Python (added with the python/ simulation toolkit)
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/

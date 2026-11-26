@@ -1,0 +1,16 @@
+{
+  "name": "zetheta-dex-orderbook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CONFIDENTIAL - Property of Zetheta Algorithms Private Limited. Decentralized order book + AMM simulation.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "simulate": "node scripts/run-simulation.js",
+    "build:dashboard": "node scripts/build-dashboard.js",
+    "api": "node src/server.js",
+    "gossip": "node scripts/run-gossip.js"
+  }
+}

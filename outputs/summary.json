@@ -1,0 +1,17 @@
+{
+  "steps": 1000,
+  "trades": 4166,
+  "mean_spread_bps": 27.685287331597927,
+  "p95_spread_bps": 42.322553501018454,
+  "mean_book_mid_error_bps": 9.314119155604592,
+  "mean_pool_price_error_bps": 12.255734114924106,
+  "final_fundamental": 2301.876660068493,
+  "final_pool_price": 2303.0707522567704,
+  "volume_routed_book": 3787.0782261381646,
+  "volume_routed_amm": 325.68266036071844,
+  "mean_router_improvement_bps_vs_book_only": 10.508933454278342,
+  "lp_vs_hodl_final_pct": -0.13898321627159316,
+  "il_theory_final_pct": -0.24651809641346167,
+  "fees_earned_quote_equiv": 2309.3695118914447,
+  "arbitrageur_profit_quote": 751.7101023467603
+}

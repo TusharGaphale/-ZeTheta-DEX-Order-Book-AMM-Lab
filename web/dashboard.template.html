@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEX Order Book + AMM Lab</title>
+<!-- CONFIDENTIAL - Property of Zetheta Algorithms Private Limited. Unauthorized access, use, or distribution is strictly prohibited. -->
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --line:#e2e5ea; --text:#161b22; --muted:#667085;
+  --buy:#0f9d73; --sell:#d6455a; --clob:#2f6fe4; --amm:#d9890b; --comp:#7b4fd6; --fund:#8a94a3;
+  --buy-bg:rgba(15,157,115,.14); --sell-bg:rgba(214,69,90,.14); --accent:#2f6fe4;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0d1117; --panel:#151b23; --line:#262e3a; --text:#e6edf3; --muted:#8b96a5;
+    --buy:#2dd4a0; --sell:#f0616d; --clob:#5aa9ff; --amm:#f2b84b; --comp:#b18cff; --fund:#7d8794;
+    --buy-bg:rgba(45,212,160,.16); --sell-bg:rgba(240,97,109,.16); --accent:#5aa9ff;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.num{font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+h1 small{display:block;font-weight:400;color:var(--muted);font-size:12px;margin-top:1px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+button{cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+label.inline{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px}
+main{padding:16px 20px 32px;max-width:1500px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.kpi .v{font-size:20px;font-weight:650;margin-top:2px}
+.kpi .s{font-size:11px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.card h2{font-size:13px;margin:0 0 2px;font-weight:650}
+.card p.sub{margin:0 0 8px;color:var(--muted);font-size:12px}
+.span4{grid-column:span 4}.span5{grid-column:span 5}.span6{grid-column:span 6}.span7{grid-column:span 7}.span8{grid-column:span 8}.span12{grid-column:span 12}
+@media (max-width:1100px){.span4,.span5,.span6,.span7,.span8{grid-column:span 12}}
+canvas{width:100%;display:block}
+.keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-bottom:4px}
+.keys i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.keys i.dash{background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px);height:2px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-weight:500;color:var(--muted);text-align:right;padding:2px 6px;font-size:11px}
+th:first-child,td:first-child{text-align:left}
+td{padding:2px 6px;text-align:right;position:relative}
+tr.ask td.p{color:var(--sell)} tr.bid td.p{color:var(--buy)}
+.bar{position:absolute;top:1px;bottom:1px;right:0;z-index:0;border-radius:2px}
+tr.ask .bar{background:var(--sell-bg)} tr.bid .bar{background:var(--buy-bg)}
+td span{position:relative;z-index:1}
+.mid-row{text-align:center;padding:6px 0;margin:3px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.mid-row b{color:var(--text);font-size:15px}
+.tape{max-height:210px;overflow:auto}
+.tape td.buy{color:var(--buy)} .tape td.sell{color:var(--sell)}
+.pill{display:inline-block;padding:0 6px;border-radius:99px;font-size:10px;border:1px solid var(--line);color:var(--muted)}
+.pill.amm{color:var(--amm);border-color:var(--amm)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.form .full{grid-column:1/-1}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:transparent}
+.seg button.on.buy{background:var(--buy);color:#fff}
+.seg button.on.sell{background:var(--sell);color:#fff}
+.quote{font-size:12px;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:56px}
+.quote b{color:var(--text)}
+.msg{font-size:12px;min-height:18px;color:var(--muted)}
+.good{color:var(--buy)} .bad{color:var(--sell)}
+footer{margin-top:18px;color:var(--muted);font-size:11px;text-align:center}
+input[type=range]{width:100%;padding:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>DEX Order Book + AMM Lab<small>Simulated market · off-chain CLOB, constant-product AMM, smart routing · no real funds</small></h1>
+  <div class="controls">
+    <button id="play" class="primary" aria-label="Play or pause">Pause</button>
+    <button id="step">Step</button>
+    <label class="inline">Speed
+      <select id="speed"><option value="2">2 / s</option><option value="8" selected>8 / s</option><option value="30">30 / s</option></select></label>
+    <label class="inline">Volatility
+      <select id="vol"><option value="0.0005">Calm</option><option value="0.0015" selected>Normal</option><option value="0.004">Wild</option></select></label>
+    <label class="inline">Seed <input id="seed" type="number" value="7" style="width:70px"></label>
+    <button id="reset">Reset</button>
+  </div>
+</header>
+<main>
+  <section class="kpis" id="kpis"></section>
+  <div class="grid">
+    <div class="card span8">
+      <h2>Price discovery</h2>
+      <p class="sub">Two venues, one hidden fundamental. Arbitrageurs pull both toward it; the composite weights each venue by the liquidity it offers within ±0.5%.</p>
+      <div class="keys"><span><i style="background:var(--fund)"></i>Fundamental</span><span><i style="background:var(--clob)"></i>CLOB mid</span><span><i style="background:var(--amm)"></i>AMM spot</span><span><i style="background:var(--comp)"></i>Composite</span></div>
+      <canvas id="cPrice" style="height:260px"></canvas>
+    </div>
+    <div class="card span4">
+      <h2>Order book</h2>
+      <p class="sub">Price-time priority. Bars show size at each level.</p>
+      <table id="ladder"></table>
+    </div>
+
+    <div class="card span6">
+      <h2>Liquidity depth: book + AMM</h2>
+      <p class="sub">Cumulative size available at each price. Solid = order book, dashed = what the AMM curve would sell/buy at that marginal price.</p>
+      <div class="keys"><span style="color:var(--buy)"><i style="background:var(--buy)"></i>Bids</span><span style="color:var(--sell)"><i style="background:var(--sell)"></i>Asks</span><span style="color:var(--amm)"><i class="dash"></i>AMM virtual depth</span></div>
+      <canvas id="cDepth" style="height:240px"></canvas>
+    </div>
+    <div class="card span6">
+      <h2>Spread dynamics</h2>
+      <p class="sub">Spread widens when volatility rises or inventory skews quotes. Lower panel: top-5 book imbalance (+ = bid heavy).</p>
+      <div class="keys"><span><i style="background:var(--clob)"></i>Spread (bps)</span><span><i style="background:var(--comp)"></i>Imbalance</span></div>
+      <canvas id="cSpread" style="height:150px"></canvas>
+      <canvas id="cImb" style="height:80px;margin-top:6px"></canvas>
+    </div>
+
+    <div class="card span7">
+      <h2>Order flow</h2>
+      <p class="sub">Per-step aggressive volume. Buys above the axis, sells below; the lighter band is flow routed to the AMM. Line = cumulative volume delta.</p>
+      <div class="keys"><span><i style="background:var(--buy)"></i>CLOB buy</span><span><i style="background:var(--sell)"></i>CLOB sell</span><span style="color:var(--amm)"><i style="background:var(--amm)"></i>AMM flow</span><span><i style="background:var(--text)"></i>CVD</span></div>
+      <canvas id="cFlow" style="height:220px"></canvas>
+    </div>
+    <div class="card span5">
+      <h2>Trade tape</h2>
+      <p class="sub">Most recent fills, both venues.</p>
+      <div class="tape"><table id="tape"></table></div>
+    </div>
+
+    <div class="card span6">
+      <h2>Impermanent loss</h2>
+      <p class="sub">IL = 2√r/(1+r) − 1 for price ratio r = P/P₀. The dot is the simulated LP right now; the dashed curve is the fee-free formula.</p>
+      <canvas id="cIL" style="height:210px"></canvas>
+      <div class="form" style="grid-template-columns:auto 1fr auto;align-items:center">
+        <span style="font-size:12px;color:var(--muted)">What if price moves</span>
+        <input id="ilSlider" type="range" min="-90" max="400" value="100" step="1" aria-label="Price change percent">
+        <b id="ilOut" class="num" style="min-width:150px;text-align:right"></b>
+      </div>
+    </div>
+    <div class="card span6">
+      <h2>LP result over time</h2>
+      <p class="sub">Net of fees vs. simply holding the deposit. Fees compensate for IL when volume is high relative to price movement.</p>
+      <div class="keys"><span><i style="background:var(--sell)"></i>IL only (formula)</span><span><i style="background:var(--buy)"></i>LP net vs HODL (with fees)</span></div>
+      <canvas id="cLP" style="height:210px"></canvas>
+    </div>
+
+    <div class="card span4">
+      <h2>AMM curve  x · y = k</h2>
+      <p class="sub">Reserves slide along the curve as traders swap; slope = −price.</p>
+      <canvas id="cCurve" style="height:230px"></canvas>
+    </div>
+    <div class="card span8">
+      <h2>Trade ticket · smart order routing</h2>
+      <p class="sub">Orders you place join the live simulation. Market orders can use the best of both venues.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px" class="tk">
+        <div>
+          <div class="seg" role="group" aria-label="Side"><button id="sBuy" class="on buy">Buy</button><button id="sSell">Sell</button></div>
+          <div class="form">
+            <select id="tType"><option value="market">Market</option><option value="limit">Limit</option></select>
+            <select id="tVenue"><option value="smart">Smart route</option><option value="clob">Order book only</option><option value="amm">AMM only</option></select>
+            <label class="inline full">Quantity (base) <input id="tQty" type="number" value="3" min="0.01" step="0.1" style="flex:1"></label>
+            <label class="inline full" id="pxRow" style="display:none">Limit price <input id="tPx" type="number" step="0.05" style="flex:1"></label>
+            <button id="tGo" class="primary full">Submit order</button>
+          </div>
+          <div class="msg" id="tMsg" role="status"></div>
+        </div>
+        <div>
+          <div class="quote" id="quote"></div>
+          <div class="msg" style="margin-top:6px">Your open orders: <span id="myOrders" class="num">0</span> <button id="cancelMine" style="padding:2px 8px;font-size:12px">Cancel all</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer>CONFIDENTIAL — Property of Zetheta Algorithms Private Limited. Educational simulation: no real money, testnet/prototype only, not financial advice.</footer>
+</main>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const css = () => getComputedStyle(document.documentElement);
+const C = () => { const s = css(); const g = (n) => s.getPropertyValue(n).trim(); return { buy:g('--buy'), sell:g('--sell'), clob:g('--clob'), amm:g('--amm'), comp:g('--comp'), fund:g('--fund'), text:g('--text'), muted:g('--muted'), line:g('--line') }; };
+const f2 = (n) => n == null ? '–' : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fp = (n, d = 2) => n == null ? '–' : (n * 100).toFixed(d) + '%';
+const WINDOW = 220;
+
+let sim, playing = true, speed = 8, side = 'buy', lastFrame = 0, acc = 0, dirty = true;
+
+function newSim() {
+  const seed = Number($('seed').value) || 7;
+  sim = new MarketSimulation({ seed, sigma: Number($('vol').value), steps: 0 });
+  for (let i = 0; i < 40; i++) sim.step();
+  dirty = true;
+}
+
+// ---------- canvas helpers ----------
+function fit(cv) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = parseInt(cv.style.height, 10) || 200;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  ctx.font = '11px system-ui, sans-serif';
+  return { ctx, w, h };
+}
+function axes(ctx, w, h, pad, lo, hi, fmt, ticks = 4) {
+  const c = C(); ctx.strokeStyle = c.line; ctx.fillStyle = c.muted; ctx.lineWidth = 1; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let i = 0; i <= ticks; i++) {
+    const v = lo + (hi - lo) * i / ticks, y = pad.t + (h - pad.t - pad.b) * (1 - i / ticks);
+    ctx.beginPath(); ctx.moveTo(pad.l, y + .5); ctx.lineTo(w - pad.r, y + .5); ctx.stroke();
+    ctx.fillText(fmt(v), pad.l - 6, y);
+  }
+}
+function lineChart(cv, o) {
+  const { ctx, w, h } = fit(cv); const c = C();
+  const pad = { l: o.padL || 52, r: 10, t: 8, b: 16 };
+  const vals = o.series.flatMap((s) => s.data).filter((v) => v != null && isFinite(v));
+  if (!vals.length) return;
+  let lo = o.min ?? Math.min(...vals), hi = o.max ?? Math.max(...vals);
+  if (o.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  if (hi - lo < 1e-9) { hi += 1; lo -= 1; }
+  if (o.min == null) lo -= (hi - lo) * .06; if (o.max == null) hi += (hi - lo) * .06;
+  axes(ctx, w, h, pad, lo, hi, o.fmt || ((v) => v.toFixed(1)), o.ticks || 4);
+  const n = o.series[0].data.length;
+  const X = (i) => pad.l + (w - pad.l - pad.r) * (n <= 1 ? 0 : i / (n - 1));
+  const Y = (v) => pad.t + (h - pad.t - pad.b) * (1 - (v - lo) / (hi - lo));
+  if (o.zero) { ctx.strokeStyle = c.muted; ctx.globalAlpha = .6; ctx.beginPath(); ctx.moveTo(pad.l, Y(0) + .5); ctx.lineTo(w - pad.r, Y(0) + .5); ctx.stroke(); ctx.globalAlpha = 1; }
+  for (const s of o.series) {
+    ctx.strokeStyle = c[s.color] || s.color; ctx.lineWidth = s.width || 1.6; ctx.setLineDash(s.dash || []);
+    ctx.beginPath(); let pen = false, firstX = 0, lastX = 0;
+    s.data.forEach((v, i) => { if (v == null || !isFinite(v)) { pen = false; return; } if (!pen) { ctx.moveTo(X(i), Y(v)); pen = true; if (!firstX) firstX = X(i); } else ctx.lineTo(X(i), Y(v)); lastX = X(i); });
+    ctx.stroke(); ctx.setLineDash([]);
+    if (s.fill) { ctx.lineTo(lastX, Y(Math.max(lo, 0))); ctx.lineTo(firstX, Y(Math.max(lo, 0))); ctx.closePath(); ctx.globalAlpha = .12; ctx.fillStyle = c[s.color] || s.color; ctx.fill(); ctx.globalAlpha = 1; }
+  }
+  if (o.xLabels) { ctx.fillStyle = c.muted; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillText('t=' + o.xLabels[0], pad.l, h - 3); ctx.textAlign = 'right'; ctx.fillText('t=' + o.xLabels[1], w - pad.r, h - 3); }
+}
+
+// ---------- panels ----------
+function renderKpis(last) {
+  const s = sim.summary();
+  const kp = [
+    ['Fundamental', f2(last.F), 'hidden “true” price'],
+    ['CLOB mid', f2(last.mid), 'bid ' + f2(last.bid) + ' / ask ' + f2(last.ask)],
+    ['AMM spot', f2(last.amm), 'x ' + sim.pool.x.toFixed(1) + ' · y ' + Math.round(sim.pool.y).toLocaleString()],
+    ['Composite', f2(last.composite), 'book weight ' + (last.wBook * 100).toFixed(0) + '%'],
+    ['Spread', last.spreadBps == null ? '–' : last.spreadBps.toFixed(1) + ' bps', 'avg ' + s.avgSpreadBps.toFixed(1) + ' bps'],
+    ['AMM share of volume', s.ammSharePct.toFixed(1) + '%', 'smart routing + arb'],
+    ['LP net vs HODL', fp(last.lpNet, 3), 'IL formula ' + fp(last.ilTheory, 3)],
+  ];
+  $('kpis').innerHTML = kp.map(([l, v, sub]) => `<div class="kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="s num">${sub}</div></div>`).join('');
+}
+function renderLadder() {
+  const d = sim.book.depth(8), max = Math.max(1e-9, ...d.asks.map((l) => l.qty), ...d.bids.map((l) => l.qty));
+  const row = (l, cls) => `<tr class="${cls}"><td class="p num"><span>${f2(l.price)}</span></td><td class="num"><span>${l.qty.toFixed(3)}</span><div class="bar" style="width:${(l.qty / max * 100).toFixed(0)}%"></div></td><td class="num"><span>${l.cum.toFixed(2)}</span></td></tr>`;
+  const m = sim.book.mid(), sp = sim.book.spreadBps();
+  $('ladder').innerHTML = '<tr><th>Price</th><th>Size</th><th>Total</th></tr>' + d.asks.slice().reverse().map((l) => row(l, 'ask')).join('') +
+    `<tr><td colspan="3" class="mid-row"><b class="num">${f2(m)}</b> &nbsp;spread ${sp == null ? '–' : sp.toFixed(1) + ' bps'}</td></tr>` + d.bids.map((l) => row(l, 'bid')).join('');
+}
+function renderTape() {
+  const rows = sim.tape.slice(-14).reverse().map((t) => `<tr><td class="num">${t.t}</td><td class="${t.side}">${t.side}</td><td class="num">${t.price.toFixed(2)}</td><td class="num">${t.qty.toFixed(3)}</td><td><span class="pill ${t.venue}">${t.venue.toUpperCase()}</span></td></tr>`).join('');
+  $('tape').innerHTML = '<tr><th>t</th><th>Side</th><th>Price</th><th>Qty</th><th>Venue</th></tr>' + rows;
+}
+function renderPrice(win) {
+  lineChart($('cPrice'), { series: [
+    { data: win.map((p) => p.F), color: 'fund', dash: [5, 4], width: 1.3 }, { data: win.map((p) => p.mid), color: 'clob' },
+    { data: win.map((p) => p.amm), color: 'amm' }, { data: win.map((p) => p.composite), color: 'comp', width: 1.2 } ],
+    fmt: (v) => v.toFixed(0), xLabels: [win[0].t, win[win.length - 1].t] });
+}
+function renderSpread(win) {
+  lineChart($('cSpread'), { series: [{ data: win.map((p) => p.spreadBps), color: 'clob', fill: true }], fmt: (v) => v.toFixed(0), min: 0, ticks: 3 });
+  lineChart($('cImb'), { series: [{ data: win.map((p) => p.imbalance), color: 'comp' }], fmt: (v) => v.toFixed(1), min: -1, max: 1, zero: true, ticks: 2, xLabels: [win[0].t, win[win.length - 1].t] });
+}
+function renderDepth() {
+  const { ctx, w, h } = fit($('cDepth')); const c = C(), pad = { l: 44, r: 10, t: 8, b: 18 };
+  const d = sim.book.depth(25), mid = sim.book.mid() ?? sim.pool.price, pool = sim.pool, f = pool.fee;
+  const span = mid * 0.02, pLo = mid - span, pHi = mid + span;
+  const ammAsk = (p) => { const pt = p * (1 - f); return pt > pool.price ? pool.x - Math.sqrt(pool.k / pt) : 0; };
+  const ammBid = (p) => { const pt = p / (1 - f) ; return pt < pool.price ? (Math.sqrt(pool.k / pt) - pool.x) / (1 - f) : 0; };
+  const maxQ = Math.max(1, ammAsk(pHi), ammBid(pLo), d.asks.length ? d.asks[d.asks.length - 1].cum : 0, d.bids.length ? d.bids[d.bids.length - 1].cum : 0) * 1.05;
+  const X = (p) => pad.l + (w - pad.l - pad.r) * (p - pLo) / (pHi - pLo), Y = (q) => pad.t + (h - pad.t - pad.b) * (1 - q / maxQ);
+  axes(ctx, w, h, pad, 0, maxQ, (v) => v.toFixed(0), 4);
+  const step = (levels, col) => {
+    if (!levels.length) return; ctx.beginPath(); let prevQ = 0;
+    ctx.moveTo(X(mid), Y(0));
+    levels.forEach((l) => { ctx.lineTo(X(l.price), Y(prevQ)); ctx.lineTo(X(l.price), Y(l.cum)); prevQ = l.cum; });
+    const edge = col === 'buy' ? pLo : pHi; ctx.lineTo(X(edge), Y(prevQ)); ctx.strokeStyle = c[col]; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.lineTo(X(edge), Y(0)); ctx.closePath(); ctx.globalAlpha = .13; ctx.fillStyle = c[col]; ctx.fill(); ctx.globalAlpha = 1;
+  };
+  step(d.bids, 'buy'); step(d.asks, 'sell');
+  ctx.strokeStyle = c.amm; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); for (let i = 0; i <= 40; i++) { const p = mid + span * i / 40; i ? ctx.lineTo(X(p), Y(ammAsk(p))) : ctx.moveTo(X(p), Y(ammAsk(p))); } ctx.stroke();
+  ctx.beginPath(); for (let i = 0; i <= 40; i++) { const p = mid - span * i / 40; i ? ctx.lineTo(X(p), Y(ammBid(p))) : ctx.moveTo(X(p), Y(ammBid(p))); } ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = c.muted; ctx.globalAlpha = .5; ctx.beginPath(); ctx.moveTo(X(mid) + .5, pad.t); ctx.lineTo(X(mid) + .5, h - pad.b); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.fillStyle = c.muted; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillText(pLo.toFixed(0), pad.l, h - 4); ctx.textAlign = 'center'; ctx.fillText(mid.toFixed(0), X(mid), h - 4); ctx.textAlign = 'right'; ctx.fillText(pHi.toFixed(0), w - pad.r, h - 4);
+}
+function renderFlow(win) {
+  const { ctx, w, h } = fit($('cFlow')); const c = C(), pad = { l: 44, r: 44, t: 8, b: 16 };
+  const w2 = win.slice(-90), n = w2.length;
+  const maxV = Math.max(1, ...w2.map((p) => Math.max(p.clobBuy + p.ammBuy, p.clobSell + p.ammSell))) * 1.1;
+  const cv = w2.map((p) => p.cvd), cLo = Math.min(...cv), cHi = Math.max(...cv, cLo + 1);
+  const bw = (w - pad.l - pad.r) / n, mid = pad.t + (h - pad.t - pad.b) / 2, half = (h - pad.t - pad.b) / 2;
+  axes(ctx, w, h, pad, -maxV, maxV, (v) => Math.abs(v).toFixed(0), 4);
+  w2.forEach((p, i) => {
+    const x = pad.l + i * bw + 1, ww = Math.max(1, bw - 2), sc = half / maxV;
+    ctx.fillStyle = c.buy; ctx.fillRect(x, mid - p.clobBuy * sc, ww, p.clobBuy * sc);
+    ctx.globalAlpha = .5; ctx.fillStyle = c.amm; ctx.fillRect(x, mid - (p.clobBuy + p.ammBuy) * sc, ww, p.ammBuy * sc); ctx.globalAlpha = 1;
+    ctx.fillStyle = c.sell; ctx.fillRect(x, mid, ww, p.clobSell * sc);
+    ctx.globalAlpha = .5; ctx.fillStyle = c.amm; ctx.fillRect(x, mid + p.clobSell * sc, ww, p.ammSell * sc); ctx.globalAlpha = 1;
+  });
+  ctx.strokeStyle = c.text; ctx.lineWidth = 1.5; ctx.beginPath();
+  w2.forEach((p, i) => { const x = pad.l + (i + .5) * bw, y = pad.t + (h - pad.t - pad.b) * (1 - (p.cvd - cLo) / (cHi - cLo)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+  ctx.fillStyle = c.muted; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(cHi.toFixed(0), w - pad.r + 5, pad.t + 4); ctx.fillText(cLo.toFixed(0), w - pad.r + 5, h - pad.b - 4);
+}
+function renderIL(last) {
+  const { ctx, w, h } = fit($('cIL')); const c = C(), pad = { l: 46, r: 12, t: 8, b: 20 };
+  const lo = Math.log(0.2), hi = Math.log(5), X = (r) => pad.l + (w - pad.l - pad.r) * (Math.log(r) - lo) / (hi - lo), minY = -0.55, Y = (v) => pad.t + (h - pad.t - pad.b) * (v / minY);
+  axes(ctx, w, h, pad, minY * 100, 0, (v) => v.toFixed(0) + '%', 5);
+  ctx.strokeStyle = c.sell; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath();
+  for (let i = 0; i <= 120; i++) { const r = Math.exp(lo + (hi - lo) * i / 120), v = impermanentLoss(r); i ? ctx.lineTo(X(r), Y(v)) : ctx.moveTo(X(r), Y(v)); } ctx.stroke(); ctx.setLineDash([]);
+  const trail = sim.series.slice(-WINDOW);
+  ctx.strokeStyle = c.comp; ctx.globalAlpha = .5; ctx.lineWidth = 1.2; ctx.beginPath();
+  trail.forEach((p, i) => { const r = Math.min(5, Math.max(0.2, p.F / sim.lpEntry.p0)); i ? ctx.lineTo(X(r), Y(p.ilTheory)) : ctx.moveTo(X(r), Y(p.ilTheory)); }); ctx.stroke(); ctx.globalAlpha = 1;
+  const r = Math.min(5, Math.max(0.2, last.F / sim.lpEntry.p0));
+  ctx.fillStyle = c.comp; ctx.beginPath(); ctx.arc(X(r), Y(last.ilTheory), 5, 0, 7); ctx.fill();
+  ctx.fillStyle = c.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  [0.25, 0.5, 1, 2, 4].forEach((v) => ctx.fillText(v + '×', X(v), h - 5));
+}
+function renderLP(win) {
+  lineChart($('cLP'), { series: [ { data: win.map((p) => p.ilTheory * 100), color: 'sell', dash: [5, 4] }, { data: win.map((p) => p.lpNet * 100), color: 'buy', width: 2 } ],
+    fmt: (v) => v.toFixed(2) + '%', zero: true, xLabels: [win[0].t, win[win.length - 1].t] });
+}
+function renderCurve() {
+  const { ctx, w, h } = fit($('cCurve')); const c = C(), pad = { l: 48, r: 12, t: 8, b: 20 }, p = sim.pool, k = p.k, x0 = sim.lpEntry.x0;
+  const xmin = x0 * 0.35, xmax = x0 * 2.2, ymax = k / xmin, ymin = k / xmax;
+  const X = (x) => pad.l + (w - pad.l - pad.r) * (x - xmin) / (xmax - xmin), Y = (y) => pad.t + (h - pad.t - pad.b) * (1 - (y - ymin) / (ymax - ymin));
+  axes(ctx, w, h, pad, ymin, ymax, (v) => (v / 1000).toFixed(0) + 'k', 4);
+  ctx.strokeStyle = c.clob; ctx.lineWidth = 2; ctx.beginPath();
+  for (let i = 0; i <= 80; i++) { const x = xmin + (xmax - xmin) * i / 80, y = k / x; i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)); } ctx.stroke();
+  const e = sim.lpEntry; ctx.strokeStyle = c.muted; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(e.x0), Y(e.y0)); ctx.lineTo(X(p.x), Y(p.y)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = c.muted; ctx.beginPath(); ctx.arc(X(e.x0), Y(e.y0), 4, 0, 7); ctx.fill();
+  ctx.fillStyle = c.amm; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 6, 0, 7); ctx.fill();
+  ctx.fillStyle = c.muted; ctx.textAlign = 'center'; ctx.fillText('base reserve x', (w + pad.l) / 2, h - 4); ctx.textAlign = 'left'; ctx.fillText('● start', X(e.x0) + 7, Y(e.y0) - 6);
+}
+
+// ---------- ticket ----------
+function mine() { return sim.book.openOrders('you'); }
+function renderQuote() {
+  const qty = Number($('tQty').value), el = $('quote');
+  if (!(qty > 0)) { el.textContent = 'Enter a quantity.'; return; }
+  const cmp = sim.exchange.compare(side, qty, 'you'), s = cmp.smart, line = (name, p) => p.filled <= 0 ? `${name}: no liquidity` : `${name}: ${p.unfilled > 0 ? '(partial ' + p.filled.toFixed(2) + ') ' : ''}<b class="num">${f2(p.avgEffPrice)}</b>`;
+  const sav = cmp.savingVsClob != null ? `Saves <b class="${cmp.savingVsClob >= 0 ? 'good' : 'bad'}">${(cmp.savingVsClob * 1e4).toFixed(1)} bps</b> vs book-only` : (cmp.savingVsAmm != null ? `Saves <b class="good">${(cmp.savingVsAmm * 1e4).toFixed(1)} bps</b> vs AMM-only` : '');
+  el.innerHTML = `Smart route: <b class="num">${s.split.clob.toFixed(2)}</b> via book + <b class="num">${s.split.amm.toFixed(2)}</b> via AMM at <b class="num">${f2(s.avgEffPrice)}</b> (fees incl.)<br>${line('Book only', cmp.clob)} · ${line('AMM only', cmp.amm)}<br>${sav}`;
+  $('myOrders').textContent = mine().length;
+}
+function msg(t, cls = '') { const el = $('tMsg'); el.textContent = t; el.className = 'msg ' + cls; }
+function submit() {
+  const qty = Number($('tQty').value), type = $('tType').value, venue = $('tVenue').value;
+  try {
+    if (type === 'market') {
+      const r = sim.exchange.executeMarket({ trader: 'you', side, qty, venue, ts: sim.t });
+      for (const x of r.fills) { if (x.source === 'amm') sim._record('amm', side, x.qty, x.price); }
+      msg(r.filled > 0 ? `Filled ${r.filled.toFixed(3)} @ avg ${f2(r.avgPrice)} (${r.fills.map((x) => x.source).filter((v, i, a) => a.indexOf(v) === i).join(' + ')})` : 'No liquidity available', r.filled > 0 ? 'good' : 'bad');
+    } else {
+      const px = Number($('tPx').value); const r = sim.book.submit({ trader: 'you', side, type: 'limit', price: px, qty }, sim.t);
+      msg(`Limit ${r.status}${r.trades.length ? ', ' + r.trades.length + ' fill(s)' : ''}`, 'good');
+    }
+  } catch (e) { msg(e.message, 'bad'); }
+  dirty = true;
+}
+
+// ---------- loop ----------
+function render() {
+  const last = sim.series[sim.series.length - 1]; if (!last) return;
+  const win = sim.series.slice(-WINDOW);
+  renderKpis(last); renderLadder(); renderTape(); renderPrice(win); renderSpread(win); renderDepth(); renderFlow(win); renderIL(last); renderLP(win); renderCurve(); renderQuote();
+  const pct = Number($('ilSlider').value) / 100; $('ilOut').textContent = `${pct >= 0 ? '+' : ''}${(pct * 100).toFixed(0)}% → IL ${(impermanentLoss(1 + pct) * 100).toFixed(2)}%`;
+  dirty = false;
+}
+function frame(ts) {
+  const dt = Math.min(0.25, (ts - lastFrame) / 1000); lastFrame = ts;
+  if (playing) { acc += dt * speed; while (acc >= 1) { sim.step(); acc -= 1; dirty = true; } }
+  if (dirty) render();
+  requestAnimationFrame(frame);
+}
+
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
+$('step').onclick = () => { sim.step(); dirty = true; };
+$('speed').onchange = (e) => { speed = Number(e.target.value); };
+$('vol').onchange = (e) => { sim.cfg.sigma = Number(e.target.value); };
+$('reset').onclick = newSim;
+$('seed').onchange = newSim;
+$('sBuy').onclick = () => { side = 'buy'; $('sBuy').className = 'on buy'; $('sSell').className = ''; dirty = true; };
+$('sSell').onclick = () => { side = 'sell'; $('sSell').className = 'on sell'; $('sBuy').className = ''; dirty = true; };
+$('tType').onchange = () => { const lim = $('tType').value === 'limit'; $('pxRow').style.display = lim ? 'flex' : 'none'; $('tVenue').disabled = lim; if (lim && !$('tPx').value) $('tPx').value = (sim.book.mid() ?? sim.pool.price).toFixed(2); };
+$('tQty').oninput = () => { dirty = true; };
+$('tGo').onclick = submit;
+$('cancelMine').onclick = () => { mine().forEach((o) => sim.book.cancel(o.id)); dirty = true; };
+$('ilSlider').oninput = () => { dirty = true; };
+window.addEventListener('resize', () => { dirty = true; });
+newSim(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
